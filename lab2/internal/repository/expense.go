@@ -13,13 +13,13 @@ func NewExpenseRepository(db *sql.DB) *ExpenseRepository {
 	return &ExpenseRepository{db: db}
 }
 
-func (r *ExpenseRepository) GetAll(category string) ([]models.Expense, error) {
+func (r *ExpenseRepository) GetAll(category string, userId int) ([]models.Expense, error) {
 	var expenses []models.Expense
 	rows, err := r.db.Query(`SELECT expenses.id, expenses.amount, expenses.description, expenses.date, categories.name_category 
-							FROM expenses INNER JOIN categories ON expenses.category_id = categories.id`)
+							FROM expenses INNER JOIN categories ON expenses.category_id = categories.id WHERE user_id = ?`, userId)
 	if category != "" {
 		rows, err = r.db.Query(`SELECT expenses.id, expenses.amount, expenses.description, expenses.date, categories.name_category 
-		FROM expenses INNER JOIN categories ON expenses.category_id = categories.id WHERE categories.name_category = ?`, category)
+		FROM expenses INNER JOIN categories ON expenses.category_id = categories.id WHERE categories.name_category = ? and user_id = ?`, category, userId)
 	}
 	if err != nil {
 		return nil, err
@@ -47,8 +47,8 @@ func (r *ExpenseRepository) Create(expense *models.Expense, category string) err
 		insertId, _ := res.LastInsertId()
 		catId = int(insertId)
 	}
-	_, err = r.db.Exec("INSERT INTO expenses (amount, description, date, category_id) VALUES (?, ?, ?, ?)",
-		expense.Amount, expense.Description, expense.Date, catId)
+	_, err = r.db.Exec("INSERT INTO expenses (amount, description, date, category_id, user_id) VALUES (?, ?, ?, ?, ?)",
+		expense.Amount, expense.Description, expense.Date, catId, expense.UserId)
 	if err != nil {
 		return err
 	} else {

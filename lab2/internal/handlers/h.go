@@ -7,6 +7,9 @@ import (
 	"kgu_server/internal/repository"
 	"net/http"
 	"strconv"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type ExpenseHandler struct {
@@ -14,8 +17,15 @@ type ExpenseHandler struct {
 }
 
 func (h *ExpenseHandler) ListExpensesHandler(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("session_user")
+	if err != nil {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+
+	userId, err := strconv.Atoi(cookie.Value)
 	categoreParam := r.URL.Query().Get("category")
-	expenses, err := h.Repo.GetAll(categoreParam)
+	expenses, err := h.Repo.GetAll(categoreParam, userId)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -38,6 +48,9 @@ func (h *ExpenseHandler) AddExpenseHandler(w http.ResponseWriter, r *http.Reques
 	newExpense.Amount = num
 	newExpense.Date = r.FormValue("date")
 	categoryInput := r.FormValue("name_category")
+	cookie, _ := r.Cookie("session_user")
+	userID, err := strconv.Atoi(cookie.Value)
+	newExpense.UserId = int64(userID)
 	err = h.Repo.Create(&newExpense, categoryInput)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 	if err != nil {
@@ -84,4 +97,81 @@ func (h *ExpenseHandler) EditExpenseHandler(w http.ResponseWriter, r *http.Reque
 	tmpl.ExecuteTemplate(w, "layout", expense)
 }
 
-//
+func (h *ExpenseHandler) Register(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		tmpl, _ := template.ParseFiles("web/register.html")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		tmpl.Execute(w, nil)
+	}
+	if r.Method == http.MethodPost {
+		r.ParseForm()
+		email := r.FormValue("email")
+		password := r.FormValue("password")
+		passwordUser, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		user := models.User{}
+		user.Email = email
+		user.PasswordHash = string(passwordUser)
+		err = h.Repo.CreateUser(&user)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	}
+}
+
+func (h *ExpenseHandler) Login(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		tmpl, _ := template.ParseFiles("web/login.html")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		tmpl.Execute(w, nil)
+	}
+	if r.Method == http.MethodPost {
+		r.ParseForm()
+		email := r.FormValue("email")
+		password := r.FormValue("password")
+		user, err := h.Repo.GetUserByEmail(email)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		cookie := http.Cookie{
+			Name:    "session_user",
+			Value:   strconv.Itoa(int(user.Id)),
+			Path:    "/",
+			Expires: time.Now().Add(24 * time.Hour),
+		}
+		http.SetCookie(w, &cookie)
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+	}
+}
+
+func (h *ExpenseHandler) LogoutHandler(w http.ResponseWriter, r *http.Request) {
+	cookie := http.Cookie{
+		Name:   "session_user",
+		Value:  "",
+		MaxAge: -1,
+	}
+	http.SetCookie(w, &cookie)
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
+}
+
+func AuthMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, err := r.Cookie("session_user")
+		if err != nil {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

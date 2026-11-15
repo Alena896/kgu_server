@@ -1,0 +1,71 @@
+<style>
+    body{
+        background-color: #121212;
+        color: white;
+    }
+    table{
+        width: 80%;
+        text-align: center;
+        max-width: 800px;
+        margin: 0 auto;
+        
+    }
+    td{
+        padding: 12px;
+        border-bottom: 1px solid purple;
+        color: white !important;
+    }
+    input{
+        border-radius: 8px;
+        text-align: center;
+        border: 1px solid white;
+    }
+    form{
+        margin-top: 20px;
+        text-align: center;
+    }
+    h1 {
+        text-align: center;
+        color: purple;
+        margin-bottom: 20px;
+    }
+    button {
+            background-color: purple;
+            color: white;
+            border-radius: 8px;
+            padding: 12px 30px; 
+            cursor: pointer;
+            width: 30%;
+        }
+    button:disabled {
+        background-color: #cccccc;
+        cursor: not-allowed;
+    }
+    a{
+        color: #b388ff;
+        font-size: 16px;
+        text-decoration: underline;
+    }
+
+</style>
+<h1>Вход</h1>
+<form method="POST">
+    <label style="color: white;"> Почта </label><input id="email" type="email" name="email" placeholder="введите свою почту"><br><br>
+    <label style="color: white;"> Пароль </label><input id="password" type="password" name="password" placeholder="введите пароль"><br><br><br>
+    <button disabled id="submitBtn" type="submit" style="color: mediumpurple;">Войти</button><br><br>
+    Нет аккаунта? <a href="/register">Зарегестрироваться</a>
+</form>
+<script>
+        const email = document.getElementById("email")
+        const password = document.getElementById("password")
+        const button = document.getElementById("submitBtn")
+        function check() {
+            if (email.value.trim() !== "" && password.value.trim() !== "")
+                button.disabled = false 
+            else{
+                button.disabled = true
+            }
+        }
+        email.addEventListener("input", check)
+        password.addEventListener("input", check)
+</script>

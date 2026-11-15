@@ -7,8 +7,6 @@ import (
 	"kgu_server/internal/repository"
 	"net/http"
 
-	"os"
-
 	_ "modernc.org/sqlite"
 )
 
@@ -23,21 +21,23 @@ func aboutHandler(conclusion http.ResponseWriter, input *http.Request) {
 
 func main() {
 	db, err := sql.Open("sqlite", "expenses.db")
-	if err != nil {
-		panic(err)
-	}
-	queryBytes, err := os.ReadFile("table")
-	if err != nil {
-		panic(err)
-	}
-	_, err = db.Exec(string(queryBytes))
+	db.Exec(`CREATE TABLE IF NOT EXISTS categories (id INTEGER PRIMARY KEY AUTOINCREMENT, 
+                                    name_category VARCHAR(50));`)
+	db.Exec(`CREATE TABLE IF NOT EXISTS expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, 
+                                amount INTEGER, description VARCHAR(50), date DATE, 
+                                category_id INTEGER REFERENCES categories(id));`)
+	db.Exec(`INSERT INTO categories (name_category) VALUES ('холодильник');`)
+	db.Exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                email VARCHAR(100) UNIQUE NOT NULL, password_hash TEXT NOT NULL)`)
 	if err != nil {
 		panic(err)
 	}
 	repo := repository.NewExpenseRepository(db)
 	h := &handlers.ExpenseHandler{Repo: repo}
 	http.HandleFunc("/about", aboutHandler)
-	http.HandleFunc("/", h.ListExpensesHandler)
+	http.Handle("/", handlers.AuthMiddleware((http.HandlerFunc(h.ListExpensesHandler))))
+	http.HandleFunc("/register", h.Register)
+	http.HandleFunc("/login", h.Login)
 	http.HandleFunc("/add", h.AddExpenseHandler)
 	http.HandleFunc("/delete", h.DeleteExpenseHandler)
 	http.HandleFunc("/edit", h.EditExpenseHandler)
