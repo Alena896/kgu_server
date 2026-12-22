@@ -83,3 +83,36 @@ func (r *ExpenseRepository) Delete(id int) error {
 	_, err := r.db.Exec("DELETE FROM expenses WHERE id = ?", id)
 	return err
 }
+
+func (r *ExpenseRepository) GetStatusByCategory(userId int64, startDate string, endDate string) ([]models.CategoryStat, error) {
+	var stats []models.CategoryStat
+	rows, err := r.db.Query(`SELECT categories.name_category, SUM(expenses.amount) FROM 
+				expenses INNER JOIN categories ON expenses.category_id = categories.id WHERE 
+				user_id = ? AND DATE(date) BETWEEN ? AND ? GROUP BY categories.name_category`, userId, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var item models.CategoryStat
+		rows.Scan(&item.Category, &item.Total)
+		stats = append(stats, item)
+	}
+	return stats, nil
+}
+
+func (r *ExpenseRepository) GetStatsByMonth(userId int64) ([]models.MonthStat, error) {
+	var stats []models.MonthStat
+	rows, err := r.db.Query(`SELECT strftime('%Y-%m', date), SUM(amount) FROM 
+				expenses WHERE expenses.user_id = ? GROUP BY strftime('%Y-%m', date)`, userId)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var it models.MonthStat
+		rows.Scan(&it.Month, &it.Summ)
+		stats = append(stats, it)
+	}
+	return stats, nil
+}

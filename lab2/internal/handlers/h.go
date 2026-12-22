@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"time"
 
+	"encoding/json"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -174,4 +176,48 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (h *ExpenseHandler) GetCategoryStatsHandler(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("session_user")
+	if err != nil {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	userId, _ := strconv.Atoi(cookie.Value)
+	start := r.URL.Query().Get("start")
+	end := r.URL.Query().Get("end")
+	if start == "" || end == "" {
+		start = "2000-01-01"
+		end = "2100-01-01"
+	}
+	status, err := h.Repo.GetStatusByCategory(int64(userId), start, end)
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if status == nil {
+		status = []models.CategoryStat{}
+	}
+	json.NewEncoder(w).Encode(status)
+}
+
+func (h *ExpenseHandler) GetMonthStatsHandler(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("session_user")
+	if err != nil {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	userId, _ := strconv.Atoi(cookie.Value)
+	status, err := h.Repo.GetStatsByMonth(int64(userId))
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if status == nil {
+		status = []models.MonthStat{}
+	}
+	json.NewEncoder(w).Encode(status)
 }

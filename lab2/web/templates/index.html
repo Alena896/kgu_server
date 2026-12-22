@@ -52,7 +52,7 @@
             <tr>
                 <td>{{.Amount}}</td>
                 <td>{{.Description}}</td>
-                <td>{{.Date}}</td>
+                <td>{{slice .Date 0 10}}</td>
                 <td style="color: white;">{{.Category}}
                 </td>
                 <td>
@@ -69,4 +69,38 @@
     <input name="name_category" placeholder="Введите категорию">
     <button type="submit">submit</button>
 </form>
+<div style="text-align: center; margin-top: 20px;"><input type="date" id="startDate"></div>
+<div style="text-align: center; margin-top: 20px;"><input type="date" id="endDate"></div>
+<div style="text-align: center; margin-top: 20px;"><button onclick="loadCategoryChart()">Показать</button></div>
+<div style="max-width: 400px;"><canvas id="categoryChart"></canvas></div>
+<div style="max-width: 500px;"><canvas id="monthChart"></canvas></div>
+<script src="/static/chart.umd.min.js"></script>
+<script>
+    let catChart;
+    async function loadCategoryChart(){
+        const start = document.getElementById('startDate').value
+        const end = document.getElementById('endDate').value
+        const res = await fetch('/api/stats/categories?start=' + start + '&end=' + end)
+        const data = await res.json()
+        const labels = data.map(x => x.category)
+        const values = data.map  (x => x.total)
+        if (catChart) catChart.destroy()
+            catChart = new Chart(document.getElementById('categoryChart'), { 
+                type: 'doughnut', 
+                data: { labels: labels, datasets: [{ data: values }] } })
+    }
+    loadCategoryChart()
+
+    async function loadMonthChart(){
+        const res = await fetch('/api/stats/months')
+        const data = await res.json()
+        const mouth = data.map(x => x.month)
+        const totals = data.map(x => x.Summ || x.summ || x.total);
+        const monthChart = new Chart(document.getElementById('monthChart'), {
+            type: "bar",
+            data: { labels: mouth, datasets: [{ label: 'Траты по месяцам', data: totals }]}
+        })
+    }
+    loadMonthChart()
+</script>
 {{end}}

@@ -16,3 +16,13 @@ type User struct {
 	Email        string
 	PasswordHash string
 }
+
+type CategoryStat struct {
+	Category string  `json:"category"`
+	Total    float64 `json:"total"`
+}
+
+type MonthStat struct {
+	Month string  `json:"month"`
+	Summ  float64 `json:"summ"`
+}

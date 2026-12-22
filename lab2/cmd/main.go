@@ -36,6 +36,9 @@ func main() {
 	h := &handlers.ExpenseHandler{Repo: repo}
 	http.HandleFunc("/about", aboutHandler)
 	http.Handle("/", handlers.AuthMiddleware((http.HandlerFunc(h.ListExpensesHandler))))
+	http.Handle("/api/stats/categories", handlers.AuthMiddleware((http.HandlerFunc(h.GetCategoryStatsHandler))))
+	http.Handle("/api/stats/months", handlers.AuthMiddleware((http.HandlerFunc(h.GetMonthStatsHandler))))
+	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("web/static"))))
 	http.HandleFunc("/register", h.Register)
 	http.HandleFunc("/login", h.Login)
 	http.HandleFunc("/add", h.AddExpenseHandler)
