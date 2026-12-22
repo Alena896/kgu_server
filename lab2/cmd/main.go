@@ -44,5 +44,6 @@ func main() {
 	http.HandleFunc("/add", h.AddExpenseHandler)
 	http.HandleFunc("/delete", h.DeleteExpenseHandler)
 	http.HandleFunc("/edit", h.EditExpenseHandler)
-	http.ListenAndServe(":8080", nil)
+	http.ListenAndServe(":8080", handlers.LoggingMiddleware(http.DefaultServeMux))
+
 }

@@ -11,6 +11,9 @@ import (
 
 	"encoding/json"
 
+	"log"
+	"strings"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -43,22 +46,45 @@ func (h *ExpenseHandler) AddExpenseHandler(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Метод не разрешен", http.StatusMethodNotAllowed)
 		return
 	}
-	newExpense := models.Expense{}
-	newExpense.Description = r.FormValue("description")
-	var err error
-	num, _ := strconv.ParseFloat(r.FormValue("amount"), 64)
-	newExpense.Amount = num
-	newExpense.Date = r.FormValue("date")
-	categoryInput := r.FormValue("name_category")
-	cookie, _ := r.Cookie("session_user")
-	userID, err := strconv.Atoi(cookie.Value)
-	newExpense.UserId = int64(userID)
+
+	num, err := strconv.ParseFloat(r.FormValue("amount"), 64)
+	if err != nil || num <= 0 {
+		http.Error(w, "Сумма должна быть положительным числом", http.StatusBadRequest)
+		return
+	}
+
+	dateStr := strings.TrimSpace(r.FormValue("date"))
+	if _, err := time.Parse("2006-01-02", dateStr); err != nil {
+		http.Error(w, "Некорректный формат даты (нужно ГГГГ-ММ-ДД)", http.StatusBadRequest)
+		return
+	}
+
+	categoryInput := strings.TrimSpace(r.FormValue("name_category"))
+	if categoryInput == "" {
+		http.Error(w, "Категория не может быть пустой", http.StatusBadRequest)
+		return
+	}
+
+	cookie, err := r.Cookie("session_user")
+	if err != nil {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	userID, _ := strconv.Atoi(cookie.Value)
+
+	newExpense := models.Expense{
+		Description: r.FormValue("description"),
+		Amount:      num,
+		Date:        dateStr,
+		UserId:      int64(userID),
+	}
+
 	err = h.Repo.Create(&newExpense, categoryInput)
-	http.Redirect(w, r, "/", http.StatusSeeOther)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (h *ExpenseHandler) DeleteExpenseHandler(w http.ResponseWriter, r *http.Request) {
@@ -75,20 +101,38 @@ func (h *ExpenseHandler) DeleteExpenseHandler(w http.ResponseWriter, r *http.Req
 func (h *ExpenseHandler) EditExpenseHandler(w http.ResponseWriter, r *http.Request) {
 	idEdit := r.FormValue("id")
 	idInt, _ := strconv.Atoi(idEdit)
-	var updatedExpense models.Expense
+	var updateExpense models.Expense
 	if r.Method == http.MethodPost {
-		updatedExpense.Id = int64(idInt)
-		idAmount, _ := strconv.Atoi(r.FormValue("amount"))
-		updatedExpense.Amount = float64(idAmount)
-		updatedExpense.Description = r.FormValue("description")
-		updatedExpense.Date = r.FormValue("date")
-		updatedExpense.Category = r.FormValue("name_category")
-		err := h.Repo.Update(&updatedExpense)
+		num, err := strconv.ParseFloat(r.FormValue("amount"), 64)
+		if err != nil || num <= 0 {
+			http.Error(w, "Сумма должна быть положительным числом", http.StatusBadRequest)
+			return
+		}
+
+		dateStr := strings.TrimSpace(r.FormValue("date"))
+		if _, err := time.Parse("2006-01-02", dateStr); err != nil {
+			http.Error(w, "Некорректный формат даты (нужно ГГГГ-ММ-ДД)", http.StatusBadRequest)
+			return
+		}
+
+		categoryInput := strings.TrimSpace(r.FormValue("name_category"))
+		if categoryInput == "" {
+			http.Error(w, "Категория не может быть пустой", http.StatusBadRequest)
+			return
+		}
+
+		updateExpense.Id = int64(idInt)
+		updateExpense.Amount = num
+		updateExpense.Description = r.FormValue("description")
+		updateExpense.Date = dateStr
+		updateExpense.Category = categoryInput
+		err = h.Repo.Update(&updateExpense)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
 	}
 	expense, err := h.Repo.GetById(idInt)
 	if err != nil {
@@ -220,4 +264,12 @@ func (h *ExpenseHandler) GetMonthStatsHandler(w http.ResponseWriter, r *http.Req
 		status = []models.MonthStat{}
 	}
 	json.NewEncoder(w).Encode(status)
+}
+
+func LoggingMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		log.Printf("[%s] %s — %v", r.Method, r.URL.Path, time.Since(start))
+	})
 }
