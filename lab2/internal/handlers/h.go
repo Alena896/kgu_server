@@ -14,6 +14,8 @@ import (
 	"log"
 	"strings"
 
+	"encoding/csv"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -272,4 +274,37 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 		log.Printf("[%s] %s — %v", r.Method, r.URL.Path, time.Since(start))
 	})
+}
+
+func (h *ExpenseHandler) ExportCSVHandler(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("session_user")
+	if err != nil {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	userID, _ := strconv.Atoi(cookie.Value)
+
+	expenses, err := h.Repo.GetAll("", userID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", "attachment; filename=\"expenses.csv\"")
+	w.Write([]byte{0xEF, 0xBB, 0xBF})
+
+	writer := csv.NewWriter(w)
+	defer writer.Flush()
+
+	writer.Write([]string{"ID", "Дата", "Категория", "Сумма", "Описание"})
+	for _, exp := range expenses {
+		writer.Write([]string{
+			strconv.FormatInt(exp.Id, 10),
+			exp.Date,
+			exp.Category,
+			fmt.Sprintf("%.2f", exp.Amount),
+			exp.Description,
+		})
+	}
 }

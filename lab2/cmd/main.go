@@ -44,6 +44,7 @@ func main() {
 	http.HandleFunc("/add", h.AddExpenseHandler)
 	http.HandleFunc("/delete", h.DeleteExpenseHandler)
 	http.HandleFunc("/edit", h.EditExpenseHandler)
+	http.HandleFunc("/export/csv", h.ExportCSVHandler)
 	http.ListenAndServe(":8080", handlers.LoggingMiddleware(http.DefaultServeMux))
 
 }

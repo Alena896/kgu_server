@@ -69,11 +69,20 @@
     <input name="name_category" placeholder="Введите категорию">
     <button type="submit">submit</button>
 </form>
-<div style="text-align: center; margin-top: 20px;"><input type="date" id="startDate"></div>
-<div style="text-align: center; margin-top: 20px;"><input type="date" id="endDate"></div>
-<div style="text-align: center; margin-top: 20px;"><button onclick="loadCategoryChart()">Показать</button></div>
-<div style="max-width: 400px;"><canvas id="categoryChart"></canvas></div>
-<div style="max-width: 500px;"><canvas id="monthChart"></canvas></div>
+<div style="display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 20px; flex-wrap: wrap;">
+    <input type="date" id="startDate">
+    <input type="date" id="endDate">
+    <button type="button" onclick="loadCategoryChart()">Показать</button>
+    <a href="/export/csv"><button type="button">Экспорт в CSV</button></a>
+</div>
+<div style="display: flex; justify-content: center; align-items: center; gap: 50px; margin-top: 30px; flex-wrap: wrap;">
+    <div style="width: 350px;">
+        <canvas id="categoryChart"></canvas>
+    </div>
+    <div style="width: 500px;">
+        <canvas id="monthChart"></canvas>
+    </div>
+</div>
 <script src="/static/chart.umd.min.js"></script>
 <script>
     let catChart;
